@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import Purchases, { CustomerInfo, PurchasesOffering } from 'react-native-purchases';
 import { useAuthStore } from '@/store/authStore';
+import { supabase } from '@/lib/supabase';
 import { DONOR_AMOUNTS, DONOR_PACKAGE_ID } from '@/constants/membershipPlans';
 
 // The entitlement identifier set up in the RevenueCat dashboard — see
@@ -85,11 +86,21 @@ function syncSubscriptionFromCustomerInfo(userId: string, info: CustomerInfo) {
     // RevenueCat (a prior purchase that has since expired/cancelled) —
     // never for an admin/invite-granted row, which has a real Supabase id.
     if (subscription.status === 'free') return; // same loop guard as above
-    setSubscription({
+    const fallbackFree = {
       id: 'revenuecat',
       user_id: userId,
-      status: 'free',
+      status: 'free' as const,
       created_at: subscription.created_at ?? new Date().toISOString(),
+    };
+    setSubscription(fallbackFree);
+    // The store subscription ended, but the user may still hold an
+    // admin/invite Donor grant in Supabase that the store row had replaced
+    // in memory — restore it instead of leaving them on Free.
+    supabase.from('subscriptions').select('*').eq('user_id', userId).maybeSingle().then(({ data }) => {
+      if (data && data.status === 'active' && data.plan === 'donor'
+        && useAuthStore.getState().subscription?.id === 'revenuecat') {
+        setSubscription(data);
+      }
     });
   }
 }

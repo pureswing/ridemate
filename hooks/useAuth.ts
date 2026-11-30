@@ -135,7 +135,17 @@ export function useAuth() {
         setMySessionId(profileRes.data.active_session_id ?? null);
       }
     }
-    if (subRes.data) setSubscription(subRes.data);
+    if (subRes.data) {
+      // Race with useRevenueCatSync (usePurchases.ts): if RevenueCat already
+      // reported an active store subscription, a non-donor Supabase row (the
+      // admin/invite one — e.g. 'free') must not overwrite it, or a paying
+      // Donor sees "Free" after reopening the app. A Supabase donor row
+      // still wins (admin/invite grants are authoritative).
+      const current = useAuthStore.getState().subscription;
+      const storeActive = current?.id === 'revenuecat' && current.status === 'active';
+      const dbDonor = subRes.data.status === 'active' && subRes.data.plan === 'donor';
+      if (!storeActive || dbDonor) setSubscription(subRes.data);
+    }
   }
 
   async function signOut() {
