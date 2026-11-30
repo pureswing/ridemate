@@ -716,6 +716,7 @@ const translations = {
     },
     repost: {
       chooserLink: 'or re-post an expired post',
+      statusExpired: 'Expired',
       eyebrow: 'Re-post',
       title: 'Re-post an expired post',
       subtitleFree: 'Expired posts stay here for 72 hours. Pick one, set a new date and publish it again.',
@@ -2155,6 +2156,7 @@ const translations = {
     },
     repost: {
       chooserLink: 'o re-publica una publicación vencida',
+      statusExpired: 'Vencida',
       eyebrow: 'Re-publicar',
       title: 'Re-publica una publicación vencida',
       subtitleFree: 'Las publicaciones vencidas se quedan aquí 72 horas. Elige una, ponle una nueva fecha y publícala otra vez.',

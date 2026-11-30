@@ -573,7 +573,17 @@ export default function ConversationScreen() {
 
   async function refreshMessages() {
     try {
-      setMessages(await getMessages(id));
+      const msgs = await getMessages(id);
+      setMessages((prev) => {
+        // A newly arrived re-post system message means the post itself
+        // changed (expired → active, new date) — refresh the conversation's
+        // post too, or the "this post expired" banner and status stay stale.
+        const prevIds = new Set(prev.map((m) => m.id));
+        if (msgs.some((m) => !prevIds.has(m.id) && m.is_system && m.body.startsWith('system:post_reposted:'))) {
+          getConversationById(id).then((conv) => { if (conv) setConversation(conv); }).catch(() => {});
+        }
+        return msgs;
+      });
     } catch {}
   }
 
@@ -689,7 +699,9 @@ export default function ConversationScreen() {
   // accepted until the owner re-posts it with a new date.
   const postExpired = post?.status === 'expired';
   const status = !agreement
-    ? { tone: 'accent' as const, label: t.agreement.statusActive }
+    ? postExpired
+      ? { tone: 'neutral' as const, label: t.repost.statusExpired }
+      : { tone: 'accent' as const, label: t.agreement.statusActive }
     : agreement.status === 'completed'
       ? { tone: 'success' as const, label: t.agreement.statusCompleted }
       : agreement.status === 'cancelled' || agreement.status === 'no_show'
