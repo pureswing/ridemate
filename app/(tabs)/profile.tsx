@@ -68,7 +68,7 @@ function SettingRow({
             {title}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, lineHeight: Math.round(12.5 * leading.tight), color: theme.muted, marginTop: 1 }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: Math.round(12 * leading.snug), color: theme.muted, marginTop: 1 }}>
               {subtitle}
             </Text>
           ) : null}
@@ -425,9 +425,9 @@ export default function ProfileScreen() {
                 <Text numberOfLines={1} style={{ fontFamily: fonts.displayBold, fontSize: 17, lineHeight: Math.round(17 * leading.tight), letterSpacing: letterSpacingFor(17, tracking.tight), color: '#FFFFFF', marginTop: 2 }}>
                   {t.subscription[tier]}
                 </Text>
-                <Text numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: 12.5, lineHeight: Math.round(12.5 * leading.tight), color: 'rgba(255,255,255,0.6)', marginTop: 1 }}>
+                <Text numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: 12, lineHeight: Math.round(12 * leading.snug), color: 'rgba(255,255,255,0.6)', marginTop: 1 }}>
                   {tier !== 'free'
-                    ? (daysRemaining != null ? `${daysRemaining} ${t.profile.daysRemaining}` : t.profile.subscriberSubtitleActive)
+                    ? (daysRemaining != null ? `${daysRemaining} ${daysRemaining === 1 ? t.profile.dayRemaining : t.profile.daysRemaining}` : t.profile.subscriberSubtitleActive)
                     : t.profile.subscriberSubtitleFree}
                 </Text>
               </View>

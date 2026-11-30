@@ -782,6 +782,7 @@ const translations = {
     profile: {
       memberSince: 'Member since',
       daysRemaining: 'days remaining',
+      dayRemaining: 'day remaining',
       disclaimerAccepted: '✅ Legal disclaimer accepted on',
       signOut: 'Sign out',
       signOutTitle: 'Sign out',
@@ -2222,6 +2223,7 @@ const translations = {
     profile: {
       memberSince: 'Miembro desde',
       daysRemaining: 'días restantes',
+      dayRemaining: 'día restante',
       disclaimerAccepted: '✅ Aviso legal aceptado el',
       signOut: 'Cerrar sesión',
       signOutTitle: 'Cerrar sesión',
