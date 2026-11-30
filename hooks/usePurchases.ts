@@ -54,8 +54,19 @@ const AMOUNT_BY_PRODUCT_ID: Record<string, number> = Object.fromEntries(
 // no active entitlement, it only downgrades to free if the CURRENT
 // subscription was itself RevenueCat-sourced (id === 'revenuecat') — an
 // admin/invite-granted row (a real Supabase id) is left alone.
-function syncSubscriptionFromCustomerInfo(userId: string, info: CustomerInfo) {
+// RevenueCat can briefly hand back a cached CustomerInfo that still lists an
+// entitlement as active right after it lapsed (seen restoring a just-expired
+// Play sandbox subscription: "Donor restored" while the app showed Free).
+// Never trust an entitlement whose expiration date is already in the past.
+function activeDonorEntitlement(info: CustomerInfo) {
   const entitlement = info.entitlements.active[DONOR_ENTITLEMENT];
+  if (!entitlement) return undefined;
+  if (entitlement.expirationDate && new Date(entitlement.expirationDate).getTime() <= Date.now()) return undefined;
+  return entitlement;
+}
+
+function syncSubscriptionFromCustomerInfo(userId: string, info: CustomerInfo) {
+  const entitlement = activeDonorEntitlement(info);
   const { subscription, setSubscription } = useAuthStore.getState();
   if (entitlement) {
     const amount = AMOUNT_BY_PRODUCT_ID[entitlement.productIdentifier];
@@ -220,7 +231,7 @@ export function usePurchases() {
       const customerInfo = await Purchases.restorePurchases();
       const userId = useAuthStore.getState().session?.user?.id;
       if (userId) syncSubscriptionFromCustomerInfo(userId, customerInfo);
-      return !!customerInfo.entitlements.active[DONOR_ENTITLEMENT];
+      return !!activeDonorEntitlement(customerInfo);
     } finally {
       setRestoring(false);
     }
