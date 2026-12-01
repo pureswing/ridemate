@@ -6,7 +6,8 @@
 // Order matters: Storage files first (they don't cascade — every bucket
 // keeps a user's files under `<userId>/`), then auth.admin.deleteUser,
 // which cascades to profiles and every per-user table (see
-// 069_account_deletion_fk.sql). Store subscriptions (Google Play / App
+// 069_account_deletion_fk.sql); the RevenueCat customer record is deleted
+// too when REVENUECAT_SECRET_API_KEY is set. Store subscriptions (Google Play / App
 // Store) are billed by the store, not us — the app tells the user to
 // cancel those separately.
 //   supabase functions deploy delete-account
@@ -49,6 +50,24 @@ Deno.serve(async (req) => {
     if (removeError) storageErrors.push(`${bucket}: ${removeError.message}`);
   }
   if (storageErrors.length > 0) console.error(`delete-account ${userId} storage:`, storageErrors);
+
+  // RevenueCat keeps its own customer record (keyed by our user id, since
+  // the app calls Purchases.logIn(userId)) with purchase history. Delete it
+  // too, best-effort like Storage. This does NOT cancel a store subscription
+  // — that's billed by Google Play / Apple, which the app warns about.
+  // Skipped when REVENUECAT_SECRET_API_KEY isn't set; 404 = never purchased.
+  const rcKey = Deno.env.get('REVENUECAT_SECRET_API_KEY');
+  if (rcKey) {
+    try {
+      const rc = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${rcKey}` },
+      });
+      if (!rc.ok && rc.status !== 404) console.error(`delete-account ${userId} revenuecat: HTTP ${rc.status}`);
+    } catch (e) {
+      console.error(`delete-account ${userId} revenuecat:`, String(e));
+    }
+  }
 
   const { error: deleteError } = await service.auth.admin.deleteUser(userId);
   if (deleteError) {
