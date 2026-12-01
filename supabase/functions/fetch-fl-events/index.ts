@@ -7,6 +7,7 @@
 //   supabase functions deploy fetch-fl-events
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 interface TmEvent {
   id: string;
@@ -22,7 +23,11 @@ interface TmEvent {
 const PAGE_SIZE = 200; // Ticketmaster's max per page
 const MAX_PAGES = 5;   // caps a single run at 1000 events — plenty for one state/week
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   const tmKey = Deno.env.get('TICKETMASTER_API_KEY');
   if (!tmKey) {
     return new Response(JSON.stringify({ error: 'TICKETMASTER_API_KEY not configured' }), { status: 500 });

@@ -16,6 +16,7 @@
 //   supabase functions deploy generate-post-insight
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const BATCH_SIZE = 25; // caps one run's cost/runtime — the next tick picks up any overflow
 
@@ -153,6 +154,11 @@ async function getWeatherAt(lat: number, lng: number, at: Date) {
 }
 
 Deno.serve(async (req) => {
+  // Cron (service role) or a signed-in user (the app, right after creating a
+  // post). The public anon key alone is rejected — each run spends paid
+  // Google Maps / OpenAI calls.
+  const denied = requireRole(req, ['service_role','authenticated']);
+  if (denied) return denied;
   const googleKey = Deno.env.get('GOOGLE_MAPS_KEY');
   const openaiKey = Deno.env.get('OPENAI_API_KEY');
   if (!googleKey || !openaiKey) {

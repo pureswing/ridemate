@@ -6,6 +6,7 @@
 // inserted directly by the trigger, same as every other message).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
@@ -17,6 +18,10 @@ interface Payload {
 }
 
 Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   let payload: Payload;
   try {
     payload = await req.json();

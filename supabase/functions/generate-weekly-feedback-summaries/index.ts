@@ -9,6 +9,7 @@
 //   supabase functions deploy generate-weekly-feedback-summaries
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const BATCH_SIZE = 100; // caps one run's cost/runtime — the next Sunday picks up any overflow
 const NOTES_PER_USER = 10;
@@ -47,7 +48,11 @@ const BADGE_LABELS: Record<string, string> = {
   tidy: 'keeping things tidy', communicative: 'being a good communicator', great_chat: 'great conversation',
 };
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   const openaiKey = Deno.env.get('OPENAI_API_KEY');
   if (!openaiKey) {
     return new Response(JSON.stringify({ summary: null, error: 'OPENAI_API_KEY not configured' }), { status: 500 });

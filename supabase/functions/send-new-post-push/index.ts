@@ -7,6 +7,7 @@
 // in-app Notification Center (see that migration's header comment for why).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const CHUNK_SIZE = 100; // Expo's own recommended batch size per request
@@ -32,6 +33,10 @@ const KIND_PREF_COLUMN: Record<Payload['kind'], string> = {
 };
 
 Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   let payload: Payload;
   try {
     payload = await req.json();

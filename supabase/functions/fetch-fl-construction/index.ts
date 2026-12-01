@@ -6,6 +6,7 @@
 // Meant to run on a schedule (migration 049's pg_cron job), not per request.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const FDOT_QUERY_URL = 'https://gis.fdot.gov/arcgis/rest/services/Active_Construction_Projects/FeatureServer/1/query';
 const PAGE_SIZE = 1000; // this layer's own maxRecordCount
@@ -25,7 +26,11 @@ interface FdotFeature {
   geometry?: { paths: [number, number][][] }; // [lng, lat] pairs, WGS84 (outSR=4326)
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     // Service role — this function is the only writer to cached_fl_construction.

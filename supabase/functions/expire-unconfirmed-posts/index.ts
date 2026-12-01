@@ -20,6 +20,7 @@
 // pushed to devices of owners with notif_master on.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient, SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const HOUR = 3_600_000;
@@ -75,7 +76,11 @@ async function deliver(supabase: SupabaseClient, notes: Note[]) {
   }
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const now = Date.now();
   const nowIso = new Date(now).toISOString();

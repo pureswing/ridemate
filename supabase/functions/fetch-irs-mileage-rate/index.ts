@@ -6,6 +6,7 @@
 // keeps showing the last verified rate rather than a bad one.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { requireRole } from '../_shared/auth.ts';
 
 const IRS_URL = 'https://www.irs.gov/tax-professionals/standard-mileage-rates';
 
@@ -52,7 +53,11 @@ function parseEffectiveDate(period: string): string | null {
   return `${year}-01-01`;
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // Server-only: called by pg_cron / DB triggers with the service-role key.
+  // The public anon key every app ships with must not be able to run it.
+  const denied = requireRole(req, ['service_role']);
+  if (denied) return denied;
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
     // Service role — this function is the only writer to irs_mileage_rate.
